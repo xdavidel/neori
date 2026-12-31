@@ -243,3 +243,18 @@ For example, if you have <kbd>Mod</kbd><kbd>Shift</kbd><kbd>C</kbd> bound to `cl
 
 This way we don't need to hardcode things like HJKL directional movements.
 If you have, say, Colemak-DH MNEI binds instead, they will work for you in the window switcher (as long as they don't conflict with the hardcoded ones).
+
+#### Focusing the previous window without the switcher
+
+<sup>Since: next release</sup> The `focus-window-previous` action, which focuses the previously focused window without opening the switcher, accepts the same `scope` and `filter` properties.
+It is a normal bind, so it goes in your [key bindings](./Configuration:-Key-Bindings.md), and it can use a single key.
+
+```lua
+-- Go back to the previous window on the current workspace.
+neori.bind("F1", { focus_window_previous = true, scope = "workspace" })
+
+-- Go back to the previous window of the same application.
+neori.bind("F2", { focus_window_previous = true, filter = "app-id" })
+```
+
+If the focused window has no app ID, `filter = "app-id"` is ignored, like in the switcher.

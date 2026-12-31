@@ -414,6 +414,14 @@ impl CompositorHandler for State {
                 .window_mru_ui
                 .update_window(&self.neori.layout, mapped.id());
             self.neori.layout.update_window(&window, None);
+
+            // We may have an unmap snapshot stored if a toplevel destroyed a subsurface before.
+            // A mapped desync subsurface commit indicates that the toplevel is not unmapping yet.
+            // Clear the unmap snapshot to release the wl_buffers stored in it.
+            if is_mapped(surface) {
+                self.neori.layout.clear_unmap_snapshot(&window);
+            }
+
             if let Some(output) = output {
                 self.neori.queue_redraw(&output);
                 self.neori.queue_redraw_mru_output();
@@ -421,9 +429,7 @@ impl CompositorHandler for State {
             return;
         }
 
-        // This might be a popup, or a popup's unsync subsurface — use the root
-        // surface so subsurface commits still trigger the popup lookup.
-        self.popups_handle_commit(surface);
+        // This might be a popup unsync subsurface.
         if let Some(popup) = self.neori.popups.find_popup(&root_surface) {
             if let Some(output) = self.output_for_popup(&popup) {
                 self.neori.queue_redraw(&output.clone());

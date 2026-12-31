@@ -26,6 +26,7 @@ pub struct WindowRule {
     pub open_floating: Option<bool>,
     pub open_focused: Option<bool>,
     pub on_xdg_activate: Option<OnXdgActivate>,
+    pub grab_mouse_when_focused: Option<bool>,
     pub min_width: Option<u16>,
     pub min_height: Option<u16>,
     pub max_width: Option<u16>,
@@ -46,6 +47,7 @@ pub struct WindowRule {
     pub scroll_factor: Option<FloatOrInt<0, 100>>,
     pub pinch_sensitivity: Option<FloatOrInt<0, 100>>,
     pub tiled_state: Option<bool>,
+    pub offscreen_fps: Option<FloatOrInt<0, 30>>,
     pub background_effect: BackgroundEffectRule,
     pub popups: PopupsRule,
 }

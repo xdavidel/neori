@@ -14,6 +14,7 @@ mod layer_shell;
 mod lua_rules;
 mod lua_scripts;
 mod perf;
+mod pointer_warping;
 mod reload;
 mod remove_output;
 mod scratchpad;

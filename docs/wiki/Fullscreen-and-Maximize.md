@@ -38,6 +38,7 @@ Similarly to maximize-to-edges, windows are aware of their fullscreen status, an
 
 Neori renders a solid black backdrop behind fullscreen windows.
 This backdrop helps match the screen size when the window itself remains too small (e.g. if you try to fullscreen a fixed-size dialog window), which is the behavior [defined by the Wayland protocol](https://wayland.app/protocols/xdg-shell#xdg_toplevel:request:set_fullscreen).
+<sup>Since: 0.2.0</sup> You can customize the backdrop color or make it transparent using the [`fullscreen-backdrop-color`](./Configuration:-Layout.md#fullscreen-backdrop-color) layout option.
 
 When a fullscreen window is focused and not animating, it will cover floating windows and the top layer-shell layer.
 If you want for example your layer-shell notifications or launcher to appear over fullscreen windows, configure the respective tools to put them on the overlay layer-shell layer.

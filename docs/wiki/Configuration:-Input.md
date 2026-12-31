@@ -134,6 +134,8 @@ neori.input {
 >     },
 > }
 > ```
+>
+> <sup>Since: next release</sup> The .xkb file is now live-reloaded.
 
 > [!NOTE]
 >
@@ -162,6 +164,28 @@ neori.input {
 > You can prevent that with a `--no-convert` flag, for example: `localectl set-x11-keymap --no-convert "us,ru"`.
 >
 > These settings are picked up by some other programs too, like GDM.
+
+> [!TIP]
+>
+> <sup>Since: next release</sup>
+>
+> If you prefer to switch layouts with a modifier combo like <kbd>Alt</kbd><kbd>Shift</kbd>, consider using a neori release bind instead of an xkb option.
+> A neori bind still lets applications use <kbd>Alt</kbd><kbd>Shift</kbd><kbd>X</kbd> hotkeys.
+>
+> ```lua
+> neori.input {
+>     keyboard = {
+>         xkb = {
+>             layout = "us,ru",
+>             -- Do not put grp:alt_shift_toggle here.
+>             options = "compose:ralt,ctrl:nocaps",
+>         },
+>     },
+> }
+>
+> -- Instead, use a neori release bind.
+> neori.bind("Alt+Shift", { release = { switch_layout = "next" } })
+> ```
 
 When using multiple layouts, neori can remember the current layout globally (the default) or per-window.
 You can control this with the `track-layout` option.

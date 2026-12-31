@@ -298,14 +298,44 @@ fn collect_actions(config: &Config) -> Vec<&Action> {
     )
     .unwrap_or(&Action::MoveColumnRight { focus: true });
 
+    let action_focus_workspace_down = find_bound_action(
+        binds,
+        &[
+            &Action::FocusWorkspaceDown {
+                skip_animation: false,
+            },
+            &Action::FocusWorkspaceDown {
+                skip_animation: true,
+            },
+        ],
+    )
+    .unwrap_or(&Action::FocusWorkspaceDown {
+        skip_animation: false,
+    });
+
+    let action_focus_workspace_up = find_bound_action(
+        binds,
+        &[
+            &Action::FocusWorkspaceUp {
+                skip_animation: false,
+            },
+            &Action::FocusWorkspaceUp {
+                skip_animation: true,
+            },
+        ],
+    )
+    .unwrap_or(&Action::FocusWorkspaceUp {
+        skip_animation: false,
+    });
+
     actions.extend(&[
         &Action::CloseWindow { id: None },
         &Action::FocusColumnLeft {},
         &Action::FocusColumnRight {},
         action_move_column_left,
         action_move_column_right,
-        &Action::FocusWorkspaceDown {},
-        &Action::FocusWorkspaceUp {},
+        action_focus_workspace_down,
+        action_focus_workspace_up,
     ]);
 
     // Prefer move-column-to-workspace-down, but fall back to move-window-to-workspace-down.
@@ -352,6 +382,7 @@ fn collect_actions(config: &Config) -> Vec<&Action> {
             action,
             Action::Screenshot {
                 show_pointer: _,
+                send_notification: _,
                 path: _,
             }
         )
@@ -578,8 +609,8 @@ fn action_name(action: &Action) -> String {
         Action::FocusColumnRight {} => String::from("Focus Column to the Right"),
         Action::MoveColumnLeft { focus: _ } => String::from("Move Column Left"),
         Action::MoveColumnRight { focus: _ } => String::from("Move Column Right"),
-        Action::FocusWorkspaceDown {} => String::from("Switch Workspace Down"),
-        Action::FocusWorkspaceUp {} => String::from("Switch Workspace Up"),
+        Action::FocusWorkspaceDown { skip_animation: _ } => String::from("Switch Workspace Down"),
+        Action::FocusWorkspaceUp { skip_animation: _ } => String::from("Switch Workspace Up"),
         Action::MoveColumnToWorkspaceDown { focus: _ } => {
             String::from("Move Column to Workspace Down")
         }
@@ -608,6 +639,7 @@ fn action_name(action: &Action) -> String {
         Action::RemoveFromScratchpad { name } => scratchpad_action_name("Show", name.as_deref()),
         Action::Screenshot {
             show_pointer: _,
+            send_notification: _,
             path: _,
         } => String::from("Take a Screenshot"),
         Action::Spawn { command: args } => format!(
@@ -822,7 +854,7 @@ mod tests {
     #[test]
     fn test_format_bind() {
         // Not bound.
-        assert_snapshot!(check("", Action::Screenshot { show_pointer: true, path: None }), @" (not bound) : Take a Screenshot");
+        assert_snapshot!(check("", Action::Screenshot { show_pointer: true, send_notification: true, path: None }), @" (not bound) : Take a Screenshot");
 
         // Bare modifier binds.
         assert_snapshot!(
@@ -927,7 +959,7 @@ mod tests {
         assert_snapshot!(
             check(
                 r#"neori.bind("Mod+P", "screenshot")"#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super + P : Take a Screenshot"
         );
@@ -936,7 +968,7 @@ mod tests {
         assert_snapshot!(
             check(
                 r#"neori.bind("Mod+P", { screenshot = true, hotkey_overlay_title = "Hello" })"#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super + P : Hello"
         );
@@ -948,7 +980,7 @@ mod tests {
                 neori.bind("Mod+P", "screenshot")
                 neori.bind("Print", "screenshot")
                 "#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super + P : Take a Screenshot"
         );
@@ -960,7 +992,7 @@ mod tests {
                 neori.bind("Mod+P", "screenshot")
                 neori.bind("Print", { screenshot = true, hotkey_overlay_title = "My Cool Bind" })
                 "#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" PrtSc : My Cool Bind"
         );
@@ -972,7 +1004,7 @@ mod tests {
                 neori.bind("Mod+P", { screenshot = true, hotkey_overlay_title = "First" })
                 neori.bind("Print", { screenshot = true, hotkey_overlay_title = "My Cool Bind" })
                 "#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super + P : First"
         );
@@ -984,7 +1016,7 @@ mod tests {
                 neori.bind("Mod+P", "screenshot")
                 neori.bind("Print", { screenshot = true, hotkey_overlay_title = false })
                 "#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @"None"
         );
@@ -996,7 +1028,7 @@ mod tests {
                 neori.bind("Mod+P", { screenshot = true, hotkey_overlay_title = "Hello" })
                 neori.bind("Print", { screenshot = true, hotkey_overlay_title = false })
                 "#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super + P : Hello"
         );
@@ -1005,21 +1037,21 @@ mod tests {
         assert_snapshot!(
             check(
                 r#"neori.bind("Mod+Super_L", "screenshot")"#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super_L : Take a Screenshot"
         );
         assert_snapshot!(
             check(
                 r#"neori.bind("Mod+Super", "screenshot")"#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super : Take a Screenshot"
         );
         assert_snapshot!(
             check(
                 r#"neori.bind("Super+Mod", "screenshot")"#,
-                Action::Screenshot { show_pointer: true, path: None },
+                Action::Screenshot { show_pointer: true, send_notification: true, path: None },
             ),
             @" Super : Take a Screenshot"
         );
@@ -1040,6 +1072,7 @@ mod tests {
         let actions = collect_actions(&config);
         assert!(actions.contains(&&Action::Screenshot {
             show_pointer: true,
+            send_notification: true,
             path: None
         }));
         assert!(actions.contains(&&Action::Spawn {

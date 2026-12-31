@@ -799,6 +799,7 @@ impl mlua::UserData for LuaWorkspace {
         methods.add_method("focus", |_, this, ()| {
             apply_action(Action::FocusWorkspace {
                 reference: neori_ipc::WorkspaceReferenceArg::Id(this.0.id),
+                skip_animation: false,
             })?;
             Ok(())
         });
@@ -4718,7 +4719,8 @@ fn parse_bind_entry(
                 match aks.as_str() {
                     "skip_confirmation" | "skip-confirmation" | "write_to_disk"
                     | "write-to-disk" | "show_pointer" | "show-pointer" | "delay_ms"
-                    | "delay-ms" | "path" | "focus" => {}
+                    | "delay-ms" | "path" | "focus" | "send_notification" | "send-notification"
+                    | "skip_animation" | "skip-animation" | "scope" | "filter" => {}
                     _ => unknown_key("bind entry", &aks)?,
                 }
             }
@@ -4868,7 +4870,9 @@ fn parse_bind_slot_action(value: &Value) -> Result<Action, String> {
                         // Arguments of the action itself.
                         "skip_confirmation" | "skip-confirmation" | "write_to_disk"
                         | "write-to-disk" | "show_pointer" | "show-pointer" | "delay_ms"
-                        | "delay-ms" | "path" | "focus" => {}
+                        | "delay-ms" | "path" | "focus" | "send_notification"
+                        | "send-notification" | "skip_animation" | "skip-animation" | "scope"
+                        | "filter" => {}
                         _ => {
                             return Err(format!(
                                 "unexpected key `{aks}` (bind options go on the bind itself)"
@@ -5163,10 +5167,43 @@ fn parse_action_string(s: &str) -> Result<Action, String> {
         "focus_monitor_right" | "focus-monitor-right" => Action::FocusMonitorRight {},
         "focus_monitor_down" | "focus-monitor-down" => Action::FocusMonitorDown {},
         "focus_monitor_up" | "focus-monitor-up" => Action::FocusMonitorUp {},
-        "focus_workspace_down" | "focus-workspace-down" => Action::FocusWorkspaceDown {},
-        "focus_workspace_up" | "focus-workspace-up" => Action::FocusWorkspaceUp {},
-        "focus_workspace_previous" | "focus-workspace-previous" => {
-            Action::FocusWorkspacePrevious {}
+        "focus_workspace_down" | "focus-workspace-down" => Action::FocusWorkspaceDown {
+            skip_animation: false,
+        },
+        "focus_workspace_up" | "focus-workspace-up" => Action::FocusWorkspaceUp {
+            skip_animation: false,
+        },
+        "focus_workspace_previous" | "focus-workspace-previous" => Action::FocusWorkspacePrevious {
+            skip_animation: false,
+        },
+        "focus_panel_next" | "focus-panel-next" => Action::FocusPanelNext {},
+        "focus_panel_previous" | "focus-panel-previous" => Action::FocusPanelPrevious {},
+        "move_window_to_new_workspace_below" | "move-window-to-new-workspace-below" => {
+            Action::MoveWindowToNewWorkspaceBelow {
+                reference: None,
+                focus: true,
+            }
+        }
+        "move_window_to_new_workspace_above" | "move-window-to-new-workspace-above" => {
+            Action::MoveWindowToNewWorkspaceAbove {
+                reference: None,
+                focus: true,
+            }
+        }
+        "move_column_to_new_workspace_below" | "move-column-to-new-workspace-below" => {
+            Action::MoveColumnToNewWorkspaceBelow {
+                reference: None,
+                focus: true,
+            }
+        }
+        "move_column_to_new_workspace_above" | "move-column-to-new-workspace-above" => {
+            Action::MoveColumnToNewWorkspaceAbove {
+                reference: None,
+                focus: true,
+            }
+        }
+        "force_send_frame_callbacks" | "force-send-frame-callbacks" => {
+            Action::ForceSendFrameCallbacks {}
         }
         "move_column_left" | "move-column-left" => Action::MoveColumnLeft { focus: true },
         "move_column_right" | "move-column-right" => Action::MoveColumnRight { focus: true },
@@ -5236,24 +5273,30 @@ fn parse_action_string(s: &str) -> Result<Action, String> {
         "show_hotkey_overlay" | "show-hotkey-overlay" => Action::ShowHotkeyOverlay {},
         "screenshot" => Action::Screenshot {
             show_pointer: true,
+            send_notification: true,
             path: None,
         },
         "screenshot_screen" | "screenshot-screen" => Action::ScreenshotScreen {
             write_to_disk: true,
             show_pointer: true,
+            send_notification: true,
             path: None,
         },
         "screenshot_window" | "screenshot-window" => Action::ScreenshotWindow {
             id: None,
             write_to_disk: true,
             show_pointer: false,
+            send_notification: true,
             path: None,
         },
         "power_off_monitors" | "power-off-monitors" => Action::PowerOffMonitors {},
         "toggle_windowed_fullscreen" | "toggle-windowed-fullscreen" => {
             Action::ToggleWindowedFullscreen { id: None }
         }
-        "focus_window_previous" | "focus-window-previous" => Action::FocusWindowPrevious {},
+        "focus_window_previous" | "focus-window-previous" => Action::FocusWindowPrevious {
+            scope: None,
+            filter: None,
+        },
         "move_window_to_workspace_down" | "move-window-to-workspace-down" => {
             Action::MoveWindowToWorkspaceDown { focus: true }
         }
@@ -5327,6 +5370,15 @@ fn parse_action_string(s: &str) -> Result<Action, String> {
         "toggle_window_rule_opacity" | "toggle-window-rule-opacity" => {
             Action::ToggleWindowRuleOpacity { id: None }
         }
+        "set_dynamic_cast_window" | "set-dynamic-cast-window" => {
+            Action::SetDynamicCastWindow { id: None }
+        }
+        "set_dynamic_cast_monitor" | "set-dynamic-cast-monitor" => {
+            Action::SetDynamicCastMonitor { output: None }
+        }
+        "clear_dynamic_cast_target" | "clear-dynamic-cast-target" => {
+            Action::ClearDynamicCastTarget {}
+        }
         "toggle_debug_tint" | "toggle-debug-tint" => Action::ToggleDebugTint {},
         "toggle_touchpad" | "toggle-touchpad" => Action::ToggleTouchpad {},
         "debug_toggle_opaque_regions" | "debug-toggle-opaque-regions" => {
@@ -5384,9 +5436,161 @@ fn parse_action_string(s: &str) -> Result<Action, String> {
                 name: name.to_string(),
             }
         }
-        _ => return Err(format!("unknown action: {s}")),
+        _ => match generic_action(s, None)? {
+            Some(action) => action,
+            None => return Err(format!("unknown action: {s}")),
+        },
     };
     Ok(action)
+}
+
+/// The field that a lone value fills for actions without a hand-written parser, like the
+/// output in `{ focus_monitor = "HDMI-A-1" }`.
+fn generic_action_shorthand_field(variant: &str) -> Option<&'static str> {
+    Some(match variant {
+        "FocusWindow"
+        | "ToggleWindowUrgent"
+        | "SetWindowUrgent"
+        | "UnsetWindowUrgent"
+        | "CenterWindow"
+        | "SwitchPresetWindowWidth"
+        | "SwitchPresetWindowWidthBack"
+        | "MoveWindowToFloating"
+        | "MoveWindowToTiling" => "id",
+        "FocusWindowInColumn" | "FocusColumn" | "MoveColumnToIndex" | "MoveWorkspaceToIndex" => {
+            "index"
+        }
+        "FocusMonitor"
+        | "MoveWindowToMonitor"
+        | "MoveColumnToMonitor"
+        | "MoveWorkspaceToMonitor" => "output",
+        "SetColumnDisplay" => "display",
+        "SetWorkspaceName" => "name",
+        "UnsetWorkspaceName" => "reference",
+        "StopCast" => "session_id",
+        "LoadConfigFile" => "path",
+        _ => return None,
+    })
+}
+
+/// Spells argument values the way they read in Lua: `display = "tabbed"` for `"Tabbed"`, and a
+/// workspace given by its index or name (`reference = 2`) for `{ Index = 2 }`.
+fn normalize_generic_action_arg(field: &str, value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value as Json;
+
+    match (field, value) {
+        ("display", Json::String(display)) => {
+            let mut chars = display.chars();
+            let display = match chars.next() {
+                Some(first) => first.to_uppercase().chain(chars).collect(),
+                None => display,
+            };
+            Json::String(display)
+        }
+        ("reference" | "workspace", Json::Number(index)) => {
+            serde_json::json!({ "Index": index })
+        }
+        ("reference" | "workspace", Json::String(name)) => serde_json::json!({ "Name": name }),
+        (_, value) => value,
+    }
+}
+
+/// Builds an action that has no hand-written parser from the IPC [`Action`] definition, so that
+/// every IPC action can be bound: `"focus-monitor-next"`, `{ focus_monitor = "HDMI-A-1" }` or
+/// `{ move_window_to_monitor = { id = 3, output = "HDMI-A-1" } }`.
+///
+/// `value` is the Lua value of the table form, or `None` for the string form. Returns `None` when
+/// `name` isn't an action.
+fn generic_action(name: &str, value: Option<&Value>) -> Result<Option<Action>, String> {
+    use serde_json::{Map, Value as Json};
+
+    if name.is_empty()
+        || !name
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c == '_' || c == '-')
+    {
+        return Ok(None);
+    }
+    let variant: String = name
+        .split(['_', '-'])
+        .map(|word| {
+            let mut chars = word.chars();
+            match chars.next() {
+                Some(first) => first.to_ascii_uppercase().to_string() + chars.as_str(),
+                None => String::new(),
+            }
+        })
+        .collect();
+
+    let args = match value {
+        None | Some(Value::Boolean(true)) => Json::Object(Map::new()),
+        Some(Value::Table(table)) => {
+            let mut args = Map::new();
+            for pair in table.pairs::<Value, Value>() {
+                let (key, value) = pair.map_err(|e| format!("{name}: {e}"))?;
+                let Value::String(key) = key else {
+                    return Err(format!("{name}: argument names must be strings"));
+                };
+                let key = key.to_str().map_err(|e| format!("{e}"))?.replace('-', "_");
+                let value = serde_json::to_value(&value).map_err(|e| format!("{name}: {e}"))?;
+                let value = normalize_generic_action_arg(&key, value);
+                args.insert(key, value);
+            }
+            Json::Object(args)
+        }
+        Some(value) => {
+            let value = serde_json::to_value(value).map_err(|e| format!("{name}: {e}"))?;
+            let Some(field) = generic_action_shorthand_field(&variant) else {
+                // Not an action at all, or an action whose arguments need a table.
+                return if is_action_variant(&variant) {
+                    Err(format!("{name}: expects `true` or a table of arguments"))
+                } else {
+                    Ok(None)
+                };
+            };
+            let mut args = Map::new();
+            args.insert(field.to_owned(), normalize_generic_action_arg(field, value));
+            Json::Object(args)
+        }
+    };
+
+    let given: Vec<String> = match &args {
+        Json::Object(args) => args.keys().cloned().collect(),
+        _ => Vec::new(),
+    };
+    let mut action = Map::new();
+    action.insert(variant.clone(), args);
+    let action = match serde_json::from_value::<Action>(Json::Object(action)) {
+        Ok(action) => action,
+        Err(_) if !is_action_variant(&variant) => return Ok(None),
+        Err(e) => return Err(format!("{name}: {e}")),
+    };
+
+    // serde skips arguments that the action doesn't have, so a misspelled one would be dropped
+    // silently. The action written back out names exactly the arguments it has.
+    let known = serde_json::to_value(&action).map_err(|e| format!("{name}: {e}"))?;
+    let known = known.get(&variant).and_then(Json::as_object);
+    if let Some(unknown) = given
+        .iter()
+        .find(|arg| !known.is_some_and(|known| known.contains_key(*arg)))
+    {
+        return Err(format!("{name}: unknown argument `{unknown}`"));
+    }
+
+    Ok(Some(action))
+}
+
+/// Whether `variant` names an [`Action`] that configs can use (internal actions can't be
+/// deserialized, so they don't count).
+fn is_action_variant(variant: &str) -> bool {
+    let mut action = serde_json::Map::new();
+    action.insert(variant.to_owned(), serde_json::json!({}));
+    match serde_json::from_value::<Action>(serde_json::Value::Object(action)) {
+        Ok(_) => true,
+        // serde reports an unknown enum variant with this wording, while an existing variant
+        // fails on its fields instead.
+        Err(e) => !e.to_string().starts_with("unknown variant"),
+    }
 }
 
 /// Parses the value of a scratchpad action table key into an optional scratchpad name.
@@ -5423,6 +5627,78 @@ fn action_focus(table: &LuaTable, value: &Value) -> Result<bool, String> {
         other => Err(format!(
             "focus: expected a boolean, got {}",
             other.type_name()
+        )),
+    }
+}
+
+/// The `skip_animation` option of a workspace-switching action, `false` when unset.
+fn action_skip_animation(table: &LuaTable, value: &Value) -> Result<bool, String> {
+    let from_value = match value {
+        Value::Table(t) => t
+            .get::<Value>("skip_animation")
+            .map_err(|e| format!("{e}"))?,
+        _ => Value::Nil,
+    };
+    let skip = match from_value {
+        Value::Nil => table
+            .get::<Value>("skip_animation")
+            .map_err(|e| format!("{e}"))?,
+        other => other,
+    };
+    match skip {
+        Value::Nil => Ok(false),
+        Value::Boolean(b) => Ok(b),
+        other => Err(format!(
+            "skip_animation: expected a boolean, got {}",
+            other.type_name()
+        )),
+    }
+}
+
+/// An optional workspace reference: `true` or an options-only table means the focused workspace.
+fn optional_workspace_reference_arg(
+    action: &str,
+    value: &Value,
+) -> Result<Option<WorkspaceReference>, String> {
+    let first = match value {
+        Value::Table(t) => t.get::<Value>(1).map_err(|e| format!("{e}"))?,
+        other => other.clone(),
+    };
+    match first {
+        Value::Nil | Value::Boolean(true) => Ok(None),
+        _ => Ok(Some(workspace_reference_arg(action, value)?)),
+    }
+}
+
+/// The `scope` option of `focus_window_previous`.
+fn recent_windows_scope(table: &LuaTable) -> Result<Option<neori_ipc::RecentWindowsScope>, String> {
+    let scope = table
+        .get::<Option<String>>("scope")
+        .map_err(|e| format!("scope: {e}"))?;
+    match scope.as_deref() {
+        None => Ok(None),
+        Some("all") => Ok(Some(neori_ipc::RecentWindowsScope::All)),
+        Some("output") => Ok(Some(neori_ipc::RecentWindowsScope::Output)),
+        Some("workspace") => Ok(Some(neori_ipc::RecentWindowsScope::Workspace)),
+        Some(other) => Err(format!(
+            r#"scope: expected "all", "output" or "workspace", got "{other}""#
+        )),
+    }
+}
+
+/// The `filter` option of `focus_window_previous`.
+fn recent_windows_filter(
+    table: &LuaTable,
+) -> Result<Option<neori_ipc::RecentWindowsFilter>, String> {
+    let filter = table
+        .get::<Option<String>>("filter")
+        .map_err(|e| format!("filter: {e}"))?;
+    match filter.as_deref() {
+        None => Ok(None),
+        Some("all") => Ok(Some(neori_ipc::RecentWindowsFilter::All)),
+        Some("app_id" | "app-id") => Ok(Some(neori_ipc::RecentWindowsFilter::AppId)),
+        Some(other) => Err(format!(
+            r#"filter: expected "all" or "app_id", got "{other}""#
         )),
     }
 }
@@ -5561,6 +5837,7 @@ fn action_from_table_key(
         }
         "focus_workspace" | "focus-workspace" => Some(Action::FocusWorkspace {
             reference: workspace_reference_arg(key, value)?,
+            skip_animation: action_skip_animation(table, value)?,
         }),
         "move_column_to_workspace" | "move-column-to-workspace" => {
             Some(Action::MoveColumnToWorkspace {
@@ -5586,10 +5863,45 @@ fn action_from_table_key(
         "focus_monitor_right" | "focus-monitor-right" => Some(Action::FocusMonitorRight {}),
         "focus_monitor_down" | "focus-monitor-down" => Some(Action::FocusMonitorDown {}),
         "focus_monitor_up" | "focus-monitor-up" => Some(Action::FocusMonitorUp {}),
-        "focus_workspace_down" | "focus-workspace-down" => Some(Action::FocusWorkspaceDown {}),
-        "focus_workspace_up" | "focus-workspace-up" => Some(Action::FocusWorkspaceUp {}),
+        "focus_workspace_down" | "focus-workspace-down" => Some(Action::FocusWorkspaceDown {
+            skip_animation: action_skip_animation(table, value)?,
+        }),
+        "focus_workspace_up" | "focus-workspace-up" => Some(Action::FocusWorkspaceUp {
+            skip_animation: action_skip_animation(table, value)?,
+        }),
         "focus_workspace_previous" | "focus-workspace-previous" => {
-            Some(Action::FocusWorkspacePrevious {})
+            Some(Action::FocusWorkspacePrevious {
+                skip_animation: action_skip_animation(table, value)?,
+            })
+        }
+        "focus_panel_next" | "focus-panel-next" => Some(Action::FocusPanelNext {}),
+        "focus_panel_previous" | "focus-panel-previous" => Some(Action::FocusPanelPrevious {}),
+        "move_window_to_new_workspace_below" | "move-window-to-new-workspace-below" => {
+            Some(Action::MoveWindowToNewWorkspaceBelow {
+                reference: optional_workspace_reference_arg(key, value)?,
+                focus: action_focus(table, value)?,
+            })
+        }
+        "move_window_to_new_workspace_above" | "move-window-to-new-workspace-above" => {
+            Some(Action::MoveWindowToNewWorkspaceAbove {
+                reference: optional_workspace_reference_arg(key, value)?,
+                focus: action_focus(table, value)?,
+            })
+        }
+        "move_column_to_new_workspace_below" | "move-column-to-new-workspace-below" => {
+            Some(Action::MoveColumnToNewWorkspaceBelow {
+                reference: optional_workspace_reference_arg(key, value)?,
+                focus: action_focus(table, value)?,
+            })
+        }
+        "move_column_to_new_workspace_above" | "move-column-to-new-workspace-above" => {
+            Some(Action::MoveColumnToNewWorkspaceAbove {
+                reference: optional_workspace_reference_arg(key, value)?,
+                focus: action_focus(table, value)?,
+            })
+        }
+        "force_send_frame_callbacks" | "force-send-frame-callbacks" => {
+            Some(Action::ForceSendFrameCallbacks {})
         }
         "move_column_left" | "move-column-left" => Some(Action::MoveColumnLeft {
             focus: action_focus(table, value)?,
@@ -5637,10 +5949,18 @@ fn action_from_table_key(
                 .get::<Option<bool>>("show_pointer")
                 .map_err(|e| format!("{e}"))?
                 .unwrap_or(true);
+            let send_notification = table
+                .get::<Option<bool>>("send_notification")
+                .map_err(|e| format!("{e}"))?
+                .unwrap_or(true);
             let path = table
                 .get::<Option<String>>("path")
                 .map_err(|e| format!("{e}"))?;
-            Some(Action::Screenshot { show_pointer, path })
+            Some(Action::Screenshot {
+                show_pointer,
+                send_notification,
+                path,
+            })
         }
         "screenshot_screen" | "screenshot-screen" => {
             let write_to_disk = table
@@ -5651,12 +5971,17 @@ fn action_from_table_key(
                 .get::<Option<bool>>("show_pointer")
                 .map_err(|e| format!("{e}"))?
                 .unwrap_or(true);
+            let send_notification = table
+                .get::<Option<bool>>("send_notification")
+                .map_err(|e| format!("{e}"))?
+                .unwrap_or(true);
             let path = table
                 .get::<Option<String>>("path")
                 .map_err(|e| format!("{e}"))?;
             Some(Action::ScreenshotScreen {
                 write_to_disk,
                 show_pointer,
+                send_notification,
                 path,
             })
         }
@@ -5669,6 +5994,10 @@ fn action_from_table_key(
                 .get::<Option<bool>>("show_pointer")
                 .map_err(|e| format!("{e}"))?
                 .unwrap_or(false);
+            let send_notification = table
+                .get::<Option<bool>>("send_notification")
+                .map_err(|e| format!("{e}"))?
+                .unwrap_or(true);
             let path = table
                 .get::<Option<String>>("path")
                 .map_err(|e| format!("{e}"))?;
@@ -5676,6 +6005,7 @@ fn action_from_table_key(
                 id: None,
                 write_to_disk,
                 show_pointer,
+                send_notification,
                 path,
             })
         }
@@ -5688,6 +6018,34 @@ fn action_from_table_key(
         "toggle_window_rule_opacity" | "toggle-window-rule-opacity" => {
             Some(Action::ToggleWindowRuleOpacity { id: None })
         }
+        "set_dynamic_cast_window" | "set-dynamic-cast-window" => {
+            let id = match value {
+                Value::Boolean(true) => None,
+                Value::Integer(id) if *id >= 0 => Some(*id as u64),
+                _ => return Err(
+                    "set_dynamic_cast_window expects `true` (the focused window) or a window id"
+                        .to_string(),
+                ),
+            };
+            Some(Action::SetDynamicCastWindow { id })
+        }
+        "set_dynamic_cast_monitor" | "set-dynamic-cast-monitor" => {
+            let output = match value {
+                Value::Boolean(true) => None,
+                Value::String(s) => Some(s.to_str().map_err(|e| format!("{e}"))?.to_string()),
+                _ => {
+                    return Err(
+                        "set_dynamic_cast_monitor expects `true` (the focused monitor) or an \
+                         output name"
+                            .to_string(),
+                    )
+                }
+            };
+            Some(Action::SetDynamicCastMonitor { output })
+        }
+        "clear_dynamic_cast_target" | "clear-dynamic-cast-target" => {
+            Some(Action::ClearDynamicCastTarget {})
+        }
         "toggle_debug_tint" | "toggle-debug-tint" => Some(Action::ToggleDebugTint {}),
         "toggle_touchpad" | "toggle-touchpad" => Some(Action::ToggleTouchpad {}),
         "debug_toggle_opaque_regions" | "debug-toggle-opaque-regions" => {
@@ -5698,7 +6056,10 @@ fn action_from_table_key(
         "toggle_windowed_fullscreen" | "toggle-windowed-fullscreen" => {
             Some(Action::ToggleWindowedFullscreen { id: None })
         }
-        "focus_window_previous" | "focus-window-previous" => Some(Action::FocusWindowPrevious {}),
+        "focus_window_previous" | "focus-window-previous" => Some(Action::FocusWindowPrevious {
+            scope: recent_windows_scope(table)?,
+            filter: recent_windows_filter(table)?,
+        }),
         "move_window_to_workspace_down" | "move-window-to-workspace-down" => {
             Some(Action::MoveWindowToWorkspaceDown {
                 focus: action_focus(table, value)?,
@@ -5821,8 +6182,14 @@ fn action_from_table_key(
         | "show-pointer"
         | "delay_ms"
         | "delay-ms"
+        | "send_notification"
+        | "send-notification"
+        | "skip_animation"
+        | "skip-animation"
+        | "scope"
+        | "filter"
         | "path" => None,
-        _ => None,
+        _ => generic_action(key, Some(value))?,
     };
     Ok(action)
 }

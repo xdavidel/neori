@@ -4,13 +4,14 @@ extern crate tracing;
 use std::fmt::Write as _;
 use std::fs::{self, File};
 use std::io::{self, BufWriter, Write};
-use std::os::fd::FromRawFd;
+use std::os::fd::{AsRawFd, BorrowedFd, FromRawFd};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Mutex};
 use std::{env, mem};
 
+use anyhow::bail;
 use calloop::EventLoop;
 use clap::{CommandFactory, Parser};
 use clap_complete::Shell;
@@ -22,8 +23,8 @@ use neori::dbus;
 use neori::ipc::client::handle_msg;
 use neori::neori::State;
 use neori::utils::spawning::{
-    spawn, store_and_increase_nofile_rlimit, CHILD_DISPLAY, CHILD_ENV, REMOVE_ENV_RUST_BACKTRACE,
-    REMOVE_ENV_RUST_LIB_BACKTRACE,
+    run_spawnserver, set_cloexec, store_and_increase_nofile_rlimit, CHILD_DISPLAY, CHILD_ENV,
+    REMOVE_ENV_RUST_BACKTRACE, REMOVE_ENV_RUST_LIB_BACKTRACE,
 };
 use neori::utils::{cause_panic, version, watcher, xwayland, IS_SYSTEMD_SERVICE};
 use neori_config::{Config, ConfigPath, PrintSink, ScriptHost};
@@ -40,6 +41,19 @@ static GLOBAL: tracy_client::ProfiledAllocator<std::alloc::System> =
     tracy_client::ProfiledAllocator::new(std::alloc::System, 100);
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
+    if env::var_os("NOTIFY_SOCKET").is_some() {
+        IS_SYSTEMD_SERVICE.store(true, Ordering::Relaxed);
+    }
+
+    // Want minimal overhead for spawnserver, so handle this early on before any other work setting
+    // up the process is done.
+    if std::env::args_os()
+        .next()
+        .is_some_and(|a| a == "neori-spawnserver")
+    {
+        return run_spawnserver().map_err(Into::into);
+    }
+
     // Set backtrace defaults if not set.
     if env::var_os("RUST_BACKTRACE").is_none() {
         env::set_var("RUST_BACKTRACE", "1");
@@ -59,10 +73,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .with_ansi_sanitization(false)
         .init();
 
-    if env::var_os("NOTIFY_SOCKET").is_some() {
-        IS_SYSTEMD_SERVICE.store(true, Ordering::Relaxed);
-
-        #[cfg(not(feature = "systemd"))]
+    #[cfg(not(feature = "systemd"))]
+    if IS_SYSTEMD_SERVICE.load(Ordering::Relaxed) {
         warn!(
             "running as a systemd service, but systemd support is compiled out. \
              Are you sure you did not forget to set `--features systemd`?"
@@ -150,6 +162,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             }
         }
     }
+
+    // Get NOTIFY_FD, remove it from environment, and mark the fd as CLOEXEC.
+    // This must happen before starting the spawnserver so it doesn't inherit the fd.
+    let notify_fd = notify_fd();
 
     // Needs to be done before starting Tracy, so that it applies to Tracy's threads.
     neori::utils::signals::block_early().unwrap();
@@ -286,15 +302,19 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         };
 
         // Send ready notification to the NOTIFY_FD file descriptor.
-        if let Err(err) = notify_fd() {
-            warn!("error notifying fd: {err:?}");
+        if let Some(notify_fd) = notify_fd.transpose() {
+            if let Err(err) = notify_fd.and_then(|mut n| Ok(n.write_all(b"READY=1\n")?)) {
+                warn!("error notifying fd: {err:?}");
+            }
         }
+    } else {
+        drop(notify_fd);
     }
 
     watcher::setup(&mut state, &config_path, config_includes);
 
     // Spawn commands from cli and fire the startup event.
-    spawn(cli.command, None);
+    state.spawner.spawn(cli.command, None);
 
     state.fire_startup();
 
@@ -428,16 +448,23 @@ fn config_path(cli_path: Option<PathBuf>) -> ConfigPath {
     }
 }
 
-fn notify_fd() -> anyhow::Result<()> {
-    let fd = match env::var("NOTIFY_FD") {
+fn notify_fd() -> anyhow::Result<Option<File>> {
+    let var = env::var("NOTIFY_FD");
+    env::remove_var("NOTIFY_FD");
+    let fd = match var {
         Ok(notify_fd) => notify_fd.parse()?,
-        Err(env::VarError::NotPresent) => return Ok(()),
+        Err(env::VarError::NotPresent) => return Ok(None),
         Err(err) => return Err(err.into()),
     };
-    env::remove_var("NOTIFY_FD");
-    let mut notif = unsafe { File::from_raw_fd(fd) };
-    notif.write_all(b"READY=1\n")?;
-    Ok(())
+
+    let fd = if fd >= 0 {
+        unsafe { BorrowedFd::borrow_raw(fd) }
+    } else {
+        bail!("invalid NOTIFY_FD={fd}");
+    };
+    set_cloexec(fd)?;
+
+    Ok(Some(unsafe { File::from_raw_fd(fd.as_raw_fd()) }))
 }
 
 // The wayland-server crate has set_default_max_buffer_size() under a libwayland_1_23 feature, but

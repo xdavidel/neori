@@ -16,6 +16,7 @@ mlua = { workspace = true, features = ["serialize"] }
 neori-config-derive = { version = "0.3.2", path = "../neori-config-derive" }
 neori-ipc = { version = "0.3.2", path = "../neori-ipc" }
 regex = "1.13.1"
+serde_json.workspace = true
 smithay = { workspace = true, features = ["backend_libinput"] }
 tracing.workspace = true
 tracy-client.workspace = true
