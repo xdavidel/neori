@@ -508,26 +508,26 @@ fn check_target_size(
 
     let mut config = String::from(
         r##"
-window-rule {
+neori.window_rule {
 "##,
     );
 
     if let Some(x) = open_fullscreen {
-        writeln!(config, "    open-fullscreen {x}").unwrap();
+        writeln!(config, "    open_fullscreen = {x},").unwrap();
 
         let x = if x == "true" { "T" } else { "F" };
         snapshot_suffix.push(format!("fs{x}"));
     }
 
     if let Some(x) = open_maximized {
-        writeln!(config, "    open-maximized {x}").unwrap();
+        writeln!(config, "    open_maximized = {x},").unwrap();
 
         let x = if x == "true" { "T" } else { "F" };
         snapshot_suffix.push(format!("om{x}"));
     }
 
     if let Some(x) = open_floating {
-        writeln!(config, "    open-floating {x}").unwrap();
+        writeln!(config, "    open_floating = {x},").unwrap();
 
         let x = if x == "true" { "T" } else { "F" };
         snapshot_suffix.push(format!("of{x}"));
@@ -536,10 +536,10 @@ window-rule {
     if let Some(x) = default_width {
         let value = match x {
             DefaultSize::WindowChooses => String::new(),
-            DefaultSize::Proportion(prop) => format!("proportion {prop};"),
-            DefaultSize::Fixed(fixed) => format!("fixed {fixed};"),
+            DefaultSize::Proportion(prop) => format!("proportion = {prop}"),
+            DefaultSize::Fixed(fixed) => format!("fixed = {fixed}"),
         };
-        writeln!(config, "    default-column-width {{ {value} }}").unwrap();
+        writeln!(config, "    default_column_width = {{ {value} }},").unwrap();
 
         snapshot_suffix.push(format!("dw{x}"));
     }
@@ -547,21 +547,21 @@ window-rule {
     if let Some(x) = default_height {
         let value = match x {
             DefaultSize::WindowChooses => String::new(),
-            DefaultSize::Proportion(prop) => format!("proportion {prop};"),
-            DefaultSize::Fixed(fixed) => format!("fixed {fixed};"),
+            DefaultSize::Proportion(prop) => format!("proportion = {prop}"),
+            DefaultSize::Fixed(fixed) => format!("fixed = {fixed}"),
         };
-        writeln!(config, "    default-window-height {{ {value} }}").unwrap();
+        writeln!(config, "    default_window_height = {{ {value} }},").unwrap();
 
         snapshot_suffix.push(format!("dh{x}"));
     }
 
     if border {
-        writeln!(config, "    border {{ on; }}").unwrap();
+        writeln!(config, "    border = {{ on = true }},").unwrap();
         snapshot_suffix.push(String::from("b"));
     }
 
     if tabbed {
-        writeln!(config, "    default-column-display \"tabbed\"").unwrap();
+        writeln!(config, "    default_column_display = \"tabbed\",").unwrap();
     }
 
     config.push('}');
@@ -577,10 +577,10 @@ window-rule {
     if tabbed {
         config.push_str(
             "\n
-layout {
-    tab-indicator {
-        place-within-column
-    }
+neori.layout {
+    tab_indicator = {
+        place_within_column = true,
+    },
 }",
         );
         snapshot_suffix.push(String::from("t"));
