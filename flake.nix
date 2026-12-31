@@ -4,6 +4,12 @@
 
   inputs.nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
 
+  # Prebuilt packages from CI, built with this flake's nixpkgs.
+  nixConfig = {
+    extra-substituters = [ "https://neori.cachix.org" ];
+    extra-trusted-public-keys = [ "neori.cachix.org-1:imIDxuVtFf9fONff4xmXGdijvQDmcrhEQjZ7mpTM5Xs=" ];
+  };
+
   outputs =
     {
       self,

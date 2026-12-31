@@ -216,6 +216,22 @@ If you're not on NixOS, you may need [NixGL](https://github.com/nix-community/ni
 nix run --impure github:guibou/nixGL -- ./results/bin/neori
 ```
 
+#### Binary cache
+
+CI builds neori from `main` and uploads it to the [neori Cachix cache](https://neori.cachix.org), so you can download it instead of compiling it.
+When you build the flake itself, Nix asks whether to use the cache that the flake names.
+On NixOS, add it to your configuration instead:
+
+```nix
+nix.settings = {
+  substituters = [ "https://neori.cachix.org" ];
+  trusted-public-keys = [ "neori.cachix.org-1:imIDxuVtFf9fONff4xmXGdijvQDmcrhEQjZ7mpTM5Xs=" ];
+};
+```
+
+The cache only has builds made with the flake's own nixpkgs.
+If your flake makes neori follow your nixpkgs (`inputs.neori.inputs.nixpkgs.follows = "nixpkgs"`), Nix builds neori locally.
+
 ### Manual Installation
 
 If installing directly without a package, the recommended file destinations are slightly different.
