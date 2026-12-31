@@ -13,7 +13,7 @@ authors = ["neori contributors"]
 license = "GPL-3.0-or-later"
 edition = "2021"
 repository = "https://gitlab.com/xdavidel/neori"
-rust-version = "1.88"
+rust-version = "1.95"
 
 [workspace.lints.clippy]
 new_without_default = "allow"
