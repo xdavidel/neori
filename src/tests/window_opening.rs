@@ -959,6 +959,7 @@ neori.window_rule {
     f.neori_state().do_action(
         Action::FocusWorkspace {
             reference: WorkspaceReference::Index(ws2 as u8),
+            skip_animation: false,
         },
         false,
         InputTime::now(),
@@ -971,8 +972,13 @@ neori.window_rule {
 
     // Going back to the previous workspace lands on the first monitor again, so the
     // cursor has to follow back. This is the `Mod+Tab` path.
-    f.neori_state()
-        .do_action(Action::FocusWorkspacePrevious {}, false, InputTime::now());
+    f.neori_state().do_action(
+        Action::FocusWorkspacePrevious {
+            skip_animation: false,
+        },
+        false,
+        InputTime::now(),
+    );
 
     assert!(
         cursor_is_on(&mut f, &output1),

@@ -2,7 +2,7 @@
 {
   description = "Neori: A scrollable-tiling Wayland compositor.";
 
-  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+  inputs.nixpkgs.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
 
   outputs =
     {
@@ -16,12 +16,10 @@
           lib,
           cairo,
           dbus,
-          libGL,
+          libglvnd,
           libdisplay-info,
-          # Newer nixpkgs moved on to libdisplay-info 0.4 and kept 0.3 under this name; older
-          # nixpkgs (like nixos-26.05) only have libdisplay-info, which is 0.3 there.
-          libdisplay-info_0_3 ? libdisplay-info,
           libinput,
+          eudev,
           seatd,
           libxkbcommon,
           libgbm,
@@ -29,7 +27,7 @@
           pipewire,
           pkg-config,
           rustPlatform,
-          systemd,
+          systemdLibs,
           wayland,
           installShellFiles,
           withDbus ? true,
@@ -38,7 +36,7 @@
           withDinit ? false,
         }:
 
-        rustPlatform.buildRustPackage {
+        rustPlatform.buildRustPackage (finalAttrs: {
           pname = "neori";
           # The crate version, then the commit it was built from.
           version = "${(lib.importTOML ./Cargo.toml).workspace.package.version}-${revision}";
@@ -80,9 +78,8 @@
 
           buildInputs = [
             cairo
-            dbus
-            libGL
-            libdisplay-info_0_3
+            libglvnd
+            libdisplay-info
             libinput
             seatd
             libxkbcommon
@@ -93,7 +90,9 @@
           ++ lib.optional (withDbus || withScreencastSupport || withSystemd) dbus
           ++ lib.optional withScreencastSupport pipewire
           # Also includes libudev
-          ++ lib.optional withSystemd systemd;
+          ++ lib.optional withSystemd systemdLibs
+          # Alternative libudev implementation
+          ++ lib.optional (!withSystemd) eudev;
 
           buildFeatures =
             lib.optional withDbus "dbus"
@@ -159,7 +158,7 @@
             mainProgram = "neori";
             platforms = lib.platforms.linux;
           };
-        };
+        });
 
       inherit (nixpkgs) lib;
       # Support all Linux systems that the nixpkgs flake exposes

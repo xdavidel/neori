@@ -169,6 +169,7 @@
 ---@field open_floating? boolean
 ---@field open_focused? boolean
 ---@field on_xdg_activate? "ignore"|"set-urgent"|"focus"
+---@field grab_mouse_when_focused? boolean
 ---@field min_width? integer
 ---@field min_height? integer
 ---@field max_width? integer
@@ -189,6 +190,7 @@
 ---@field scroll_factor? number
 ---@field pinch_sensitivity? number
 ---@field tiled_state? boolean
+---@field offscreen_fps? number
 ---@field background_effect? neori.config.BackgroundEffectRule
 ---@field popups? neori.config.PopupsRule
 

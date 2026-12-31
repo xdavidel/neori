@@ -2023,6 +2023,31 @@ fn startup_handler_actions_are_dispatched() {
 }
 
 #[test]
+fn ipc_actions_without_a_lua_parser_can_be_dispatched() {
+    // focus-monitor has no hand-written Lua parser: it comes from the IPC action definition.
+    let mut f = fixture_from_lua(
+        r#"
+        neori.on("startup", function()
+            neori.action("focus-monitor", "headless-2")
+        end)
+        "#,
+    );
+    f.add_output(1, (1920, 1080));
+    f.add_output(2, (1920, 1080));
+    assert_eq!(
+        f.neori().layout.active_output().unwrap().name(),
+        "headless-1"
+    );
+
+    f.neori_state().fire_startup();
+    f.state.server.dispatch();
+    assert_eq!(
+        f.neori().layout.active_output().unwrap().name(),
+        "headless-2"
+    );
+}
+
+#[test]
 fn monitor_added_handler_actions_are_dispatched() {
     // Regression: actions queued by a `monitor-added` handler used to be dropped.
     let mut f = fixture_from_lua(
@@ -2342,6 +2367,7 @@ fn workspace_signals_fire_for_that_workspace_only() {
 
     let focus = |idx| Action::FocusWorkspace {
         reference: neori_ipc::WorkspaceReferenceArg::Index(idx),
+        skip_animation: false,
     };
     act(&mut f, focus(2));
     assert_eq!(read_global_int(&f, "focused"), 0);
@@ -2366,6 +2392,7 @@ fn workspace_removed_signal_fires_when_it_goes_away() {
 
     let focus = |idx| Action::FocusWorkspace {
         reference: neori_ipc::WorkspaceReferenceArg::Index(idx),
+        skip_animation: false,
     };
     // Connect on an empty workspace, then leave it. Empty workspaces are cleaned up once the
     // switch animation is done.

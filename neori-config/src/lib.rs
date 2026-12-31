@@ -1499,7 +1499,7 @@ mod tests {
 
         for action in &actions {
             match action {
-                Action::FocusWorkspace { reference } => {
+                Action::FocusWorkspace { reference, .. } => {
                     assert!(matches!(
                         reference,
                         neori_ipc::WorkspaceReferenceArg::Id(777)
@@ -4100,7 +4100,8 @@ mod tests {
             command: vec!["kitty".to_string()]
         }));
         assert!(actions.contains(&Action::FocusWorkspace {
-            reference: WorkspaceReference::Index(1)
+            reference: WorkspaceReference::Index(1),
+            skip_animation: false,
         }));
     }
 
@@ -4381,20 +4382,62 @@ mod tests {
         }));
         assert!(actions.contains(&Action::Screenshot {
             show_pointer: false,
+            send_notification: true,
             path: None
         }));
         assert!(actions.contains(&Action::ScreenshotScreen {
             write_to_disk: false,
             show_pointer: false,
+            send_notification: true,
             path: None
         }));
         assert!(actions.contains(&Action::ScreenshotWindow {
             id: None,
             write_to_disk: false,
             show_pointer: true,
+            send_notification: true,
             path: None
         }));
         assert!(actions.contains(&Action::DoScreenTransition { delay_ms: None }));
+    }
+
+    #[test]
+    fn neori_api_new_bind_arguments() {
+        let config = Config::parse_mem(
+            r#"
+            neori.bind("Mod+A", { screenshot_window = true, send_notification = false })
+            neori.bind("Mod+B", { focus_window_previous = true, scope = "workspace" })
+            neori.bind("Mod+C", { focus_window_previous = true, filter = "app-id" })
+            neori.bind("Mod+D", { focus_workspace_down = true, skip_animation = true })
+            neori.bind("Mod+E", "move-column-to-new-workspace-above")
+            neori.bind("Alt+Shift", { release = { switch_layout = "next" } })
+            "#,
+        )
+        .unwrap();
+
+        let actions = actions(&config);
+        assert!(actions.contains(&Action::ScreenshotWindow {
+            id: None,
+            write_to_disk: true,
+            show_pointer: false,
+            send_notification: false,
+            path: None
+        }));
+        assert!(actions.contains(&Action::FocusWindowPrevious {
+            scope: Some(neori_ipc::RecentWindowsScope::Workspace),
+            filter: None,
+        }));
+        assert!(actions.contains(&Action::FocusWindowPrevious {
+            scope: None,
+            filter: Some(neori_ipc::RecentWindowsFilter::AppId),
+        }));
+        assert!(actions.contains(&Action::FocusWorkspaceDown {
+            skip_animation: true
+        }));
+        assert!(actions.contains(&Action::MoveColumnToNewWorkspaceAbove {
+            reference: None,
+            focus: true
+        }));
     }
 
     #[test]

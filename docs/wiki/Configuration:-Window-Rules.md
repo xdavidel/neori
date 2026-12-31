@@ -90,6 +90,7 @@ neori.window_rule {
     scroll_factor = 0.75,
     pinch_sensitivity = 1.25,
     on_xdg_activate = "focus",
+    grab_mouse_when_focused = true,
     focus_ring = {
         -- off = true
         on = true,
@@ -154,6 +155,7 @@ neori.window_rule {
     clip_to_geometry = true,
     tiled_state = true,
     baba_is_float = true,
+    offscreen_fps = 5,
     background_effect = {
         xray = true,
         blur = true,
@@ -771,6 +773,23 @@ neori.window_rule {
 }
 ```
 
+#### `grab-mouse-when-focused`
+
+<sup>Since: next release</sup>
+
+Forces your mouse to stay within the window while the window is in focus.
+Primarily intended for games that do not properly grab the mouse.
+
+```lua
+-- Grab the mouse when the game is focused.
+neori.window_rule {
+    match = {
+        app_id = [[^com\.faultygrab\.game$]],
+    },
+    grab_mouse_when_focused = true,
+}
+```
+
 #### `opacity`
 
 Set the opacity of the window.
@@ -1154,6 +1173,29 @@ neori.window_rule {
 https://github.com/user-attachments/assets/3f4cb1a4-40b2-4766-98b7-eec014c19509
 
 </video>
+
+#### `offscreen-fps`
+
+<sup>Since: next release</sup>
+
+Keep a window redrawing even when it's invisible.
+
+Normally, neori (and other Wayland compositors) stop invisible windows from redrawing (when they're outside the view, or on a different workspace, or obscured by other windows).
+This helps conserve resources, and is actually required by some apps like Firefox to correctly detect when its window is occluded.
+
+However, it causes problems with some games that use VSync and aren't prepared to hang for a long time.
+In this case, you can set `offscreen-fps` to some low FPS value (up to 30; higher means more power drain).
+Then, neori will keep telling this window to draw new frames at roughly this FPS at all times.
+
+```lua
+-- Keep some game running at ~5 FPS even when the window is invisible.
+neori.window_rule {
+    match = {
+        app_id = "^steam_app_12345$", -- Some Steam game
+    },
+    offscreen_fps = 5,
+}
+```
 
 #### `background-effect`
 

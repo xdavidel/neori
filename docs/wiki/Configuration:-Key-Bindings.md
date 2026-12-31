@@ -108,6 +108,9 @@ neori.bind("Ctrl+Shift_L", neori.spawn("alacritty"))
 > <sup>Since: 0.2.0</sup> You used to need to spell out the *unshifted* version of the trigger key.
 > So to bind <kbd>&lt;</kbd> on US QWERTY you could use only `Mod+Shift+Comma` (since <kbd>,</kbd> is the unshifted version of that key).
 > This is no longer the case: you can spell out either version of the key.
+>
+> <sup>Since: 0.2.0</sup> You can omit the `XF86` prefix and write `AudioMute` instead of `XF86AudioMute` if you prefer.
+> The `XF86` prefix will be added automatically if the original key name is not found.
 
 <sup>Since: 0.1.8</sup> Binds will repeat by default (i.e. holding down a bind will make it trigger repeatedly).
 You can disable that for specific binds with `repeat=false`:
@@ -334,6 +337,19 @@ neori.bind("Mod+Shift+S", neori.spawn("some-script.sh", { hotkey_overlay_title =
 Every action that you can bind is also available for programmatic invocation via `neori msg action`.
 Run `neori msg action` to get a full list of actions along with their short descriptions.
 
+<sup>Since: next release</sup> Every one of those actions can be bound, also the ones that this page doesn't describe.
+Write an action without arguments as a string, and give arguments in a table, named as in `neori msg action <name> --help`:
+
+```lua
+neori.bind("Mod+Ctrl+Tab", "focus-monitor-next")
+neori.bind("Mod+Shift+Ctrl+H", { move_window_to_monitor = { output = "HDMI-A-1" } })
+neori.bind("Mod+Alt+1", { set_workspace_name = { name = "web", workspace = 1 } })
+```
+
+Actions with one main argument also take it on its own:
+`{ focus_monitor = "HDMI-A-1" }`, `{ move_column_to_index = 2 }`, `{ set_column_display = "tabbed" }`, `{ focus_window = 12 }`.
+A workspace argument takes its index or its name.
+
 Here are a few actions that benefit from more explanation.
 
 #### `spawn`
@@ -466,6 +482,36 @@ neori.bind("Mod+Shift+1", { move_column_to_workspace = 1 })
 neori.bind("Mod+Ctrl+W", { move_window_to_workspace = "web" })
 ```
 
+<sup>Since: next release</sup> `focus-workspace`, `focus-workspace-down`, `focus-workspace-up` and `focus-workspace-previous` switch instantly with `skip_animation = true`:
+
+```lua
+-- Switch to the workspace below, skipping the animation.
+neori.bind("Mod+Page_Down", { focus_workspace_down = true, skip_animation = true })
+-- Switch to the "chat" workspace, skipping the animation.
+neori.bind("Mod+C", { focus_workspace = "chat", skip_animation = true })
+```
+
+#### `move-column-to-new-workspace-below`, `move-column-to-new-workspace-above`, `move-window-to-new-workspace-below`, `move-window-to-new-workspace-above`
+
+<sup>Since: next release</sup>
+
+Move the focused column or window to a new workspace below or above the focused workspace.
+
+Since [workspace numbers](./Workspaces.md#addressing-workspaces-by-number) are global, the new workspace takes the nearest number that no workspace uses: the first free one after the current workspace's number for "below", and the first free one before it for "above".
+So it lands right next to the focused workspace only if the numbers in between are free: from workspace 2, with workspace 3 on the same monitor, "below" creates workspace 4 after workspace 3.
+When no smaller number is free, as above workspace 1, moving "above" does nothing.
+
+You can pass a workspace index or name to put the new workspace next to that workspace instead.
+Like with `move-column-to-workspace`, `focus = false` keeps the focus on the current workspace.
+
+```lua
+neori.bind("Mod+Ctrl+Shift+Page_Down", "move-column-to-new-workspace-below")
+neori.bind("Mod+Ctrl+Shift+Page_Up", "move-column-to-new-workspace-above")
+
+-- Put the window into a new workspace right below the "chat" workspace.
+neori.bind("Mod+Ctrl+C", { move_window_to_new_workspace_below = "chat", focus = false })
+```
+
 #### `focus` on move actions
 
 <sup>Since: 0.3.2</sup>
@@ -591,6 +637,13 @@ The pointer will be included only if the window is currently receiving pointer i
 -- The pointer will be visible on the screenshot
 -- if it's on top of the window.
 neori.bind("Alt+Print", { screenshot_window = true, show_pointer = true })
+```
+
+<sup>Since: next release</sup> You can disable the notification that neori sends after capturing a screenshot with the `send-notification=false` property.
+
+```lua
+-- There will be no notification.
+neori.bind("Alt+Print", { screenshot_window = true, send_notification = false })
 ```
 
 #### `toggle-keyboard-shortcuts-inhibit`

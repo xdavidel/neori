@@ -1917,10 +1917,7 @@ fn make_dynamic_opened_binds(config: &Config) -> Vec<Bind> {
             Action::FocusColumnFirst {} => Action::MruFirst,
             Action::FocusColumnLast {} => Action::MruLast,
             Action::CloseWindow { id: None } => Action::MruCloseCurrentWindow,
-            x @ Action::Screenshot {
-                show_pointer: _,
-                path: _,
-            } => x.clone(),
+            x @ Action::Screenshot { .. } => x.clone(),
             _ => continue,
         };
 

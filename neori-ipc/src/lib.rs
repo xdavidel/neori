@@ -326,10 +326,15 @@ pub enum Action {
     },
     /// Open the screenshot UI.
     Screenshot {
-        ///  Whether to show the mouse pointer by default in the screenshot UI.
+        /// Whether to show the mouse pointer by default in the screenshot UI.
         #[serde(default = "default_true")]
         #[cfg_attr(feature = "clap", arg(short = 'p', long, action = clap::ArgAction::Set, default_value_t = true))]
         show_pointer: bool,
+
+        /// Whether to send a notification after capturing the screenshot.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(short = 'n', long, action = clap::ArgAction::Set, default_value_t = true))]
+        send_notification: bool,
 
         /// Path to save the screenshot to.
         ///
@@ -352,6 +357,11 @@ pub enum Action {
         #[serde(default = "default_true")]
         #[cfg_attr(feature = "clap", arg(short = 'p', long, action = clap::ArgAction::Set, default_value_t = true))]
         show_pointer: bool,
+
+        /// Whether to send a notification after capturing the screenshot.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(short = 'n', long, action = clap::ArgAction::Set, default_value_t = true))]
+        send_notification: bool,
 
         /// Path to save the screenshot to.
         ///
@@ -383,6 +393,11 @@ pub enum Action {
         #[serde(default)]
         #[cfg_attr(feature = "clap", arg(short = 'p', long, action = clap::ArgAction::Set, default_value_t = false))]
         show_pointer: bool,
+
+        /// Whether to send a notification after capturing the screenshot.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(short = 'n', long, action = clap::ArgAction::Set, default_value_t = true))]
+        send_notification: bool,
 
         /// Path to save the screenshot to.
         ///
@@ -511,7 +526,20 @@ pub enum Action {
         index: u8,
     },
     /// Focus the previously focused window.
-    FocusWindowPrevious {},
+    FocusWindowPrevious {
+        /// Which windows to consider. Defaults to all windows.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        scope: Option<RecentWindowsScope>,
+        /// Additional filter for the considered windows.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        filter: Option<RecentWindowsFilter>,
+    },
+    /// Focus the next layer-shell panel with on-demand focus.
+    FocusPanelNext {},
+    /// Focus the previous layer-shell panel with on-demand focus.
+    FocusPanelPrevious {},
     /// Focus the column to the left.
     FocusColumnLeft {},
     /// Focus the column to the right.
@@ -721,17 +749,37 @@ pub enum Action {
     /// Center all fully visible columns on the screen.
     CenterVisibleColumns {},
     /// Focus the workspace below.
-    FocusWorkspaceDown {},
+    FocusWorkspaceDown {
+        /// Switch to the workspace instantly, without the workspace switch animation.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        skip_animation: bool,
+    },
     /// Focus the workspace above.
-    FocusWorkspaceUp {},
+    FocusWorkspaceUp {
+        /// Switch to the workspace instantly, without the workspace switch animation.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        skip_animation: bool,
+    },
     /// Focus a workspace by reference (index or name).
     FocusWorkspace {
         /// Reference (index or name) of the workspace to focus.
         #[cfg_attr(feature = "clap", arg())]
         reference: WorkspaceReferenceArg,
+
+        /// Switch to the workspace instantly, without the workspace switch animation.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        skip_animation: bool,
     },
     /// Focus the previous workspace.
-    FocusWorkspacePrevious {},
+    FocusWorkspacePrevious {
+        /// Switch to the workspace instantly, without the workspace switch animation.
+        #[cfg_attr(feature = "clap", arg(long))]
+        #[serde(default)]
+        skip_animation: bool,
+    },
     /// Move the focused window to the workspace below.
     MoveWindowToWorkspaceDown {
         /// Whether the focus should follow the target workspace.
@@ -773,6 +821,86 @@ pub enum Action {
         /// If `true` (the default) and the window to move is focused, the focus will follow the
         /// window to the new workspace. If `false`, the focus will remain on the original
         /// workspace.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set, default_value_t = true))]
+        focus: bool,
+    },
+    /// Move the focused window to a new workspace below a workspace.
+    #[cfg_attr(
+        feature = "clap",
+        clap(about = "Move the focused window to a new workspace below the focused workspace")
+    )]
+    MoveWindowToNewWorkspaceBelow {
+        /// Reference (index or name) of the workspace below which to put the new window.
+        ///
+        /// If `None`, uses the focused workspace.
+        #[cfg_attr(feature = "clap", arg())]
+        reference: Option<WorkspaceReferenceArg>,
+
+        /// Whether the focus should follow the moved window.
+        ///
+        /// If `true` (the default), the focus will follow the window to the new workspace. If
+        /// `false`, the focus will remain on the original workspace.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set, default_value_t = true))]
+        focus: bool,
+    },
+    /// Move the focused window to a new workspace above a workspace.
+    #[cfg_attr(
+        feature = "clap",
+        clap(about = "Move the focused window to a new workspace above the focused workspace")
+    )]
+    MoveWindowToNewWorkspaceAbove {
+        /// Reference (index or name) of the workspace above which to put the new window.
+        ///
+        /// If `None`, uses the focused workspace.
+        #[cfg_attr(feature = "clap", arg())]
+        reference: Option<WorkspaceReferenceArg>,
+
+        /// Whether the focus should follow the moved window.
+        ///
+        /// If `true` (the default), the focus will follow the window to the new workspace. If
+        /// `false`, the focus will remain on the original workspace.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set, default_value_t = true))]
+        focus: bool,
+    },
+    /// Move the focused column to a new workspace below a workspace.
+    #[cfg_attr(
+        feature = "clap",
+        clap(about = "Move the focused column to a new workspace below the focused workspace")
+    )]
+    MoveColumnToNewWorkspaceBelow {
+        /// Reference (index or name) of the workspace below which to put the new column.
+        ///
+        /// If `None`, uses the focused workspace.
+        #[cfg_attr(feature = "clap", arg())]
+        reference: Option<WorkspaceReferenceArg>,
+
+        /// Whether the focus should follow the moved column.
+        ///
+        /// If `true` (the default), the focus will follow the column to the new workspace. If
+        /// `false`, the focus will remain on the original workspace.
+        #[serde(default = "default_true")]
+        #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set, default_value_t = true))]
+        focus: bool,
+    },
+    /// Move the focused column to a new workspace above a workspace.
+    #[cfg_attr(
+        feature = "clap",
+        clap(about = "Move the focused column to a new workspace above the focused workspace")
+    )]
+    MoveColumnToNewWorkspaceAbove {
+        /// Reference (index or name) of the workspace above which to put the new column.
+        ///
+        /// If `None`, uses the focused workspace.
+        #[cfg_attr(feature = "clap", arg())]
+        reference: Option<WorkspaceReferenceArg>,
+
+        /// Whether the focus should follow the moved column.
+        ///
+        /// If `true` (the default), the focus will follow the column to the new workspace. If
+        /// `false`, the focus will remain on the original workspace.
         #[serde(default = "default_true")]
         #[cfg_attr(feature = "clap", arg(long, action = clap::ArgAction::Set, default_value_t = true))]
         focus: bool,
@@ -1246,6 +1374,11 @@ pub enum Action {
         #[cfg_attr(feature = "clap", arg(long))]
         path: Option<String>,
     },
+    /// Force-send frame callbacks to all windows.
+    ///
+    /// Can be useful to get currently-invisible windows to redraw,
+    /// e.g. after changing between light and dark style.
+    ForceSendFrameCallbacks {},
 
     /// Suspend the compositor.
     ///
@@ -1402,6 +1535,28 @@ pub enum Action {
     GlobalShortcutDeactivateAction {
         /// Id of the portal action.
         action: u32,
+    },
+    /// Press a hotkey registered through the xx-hotkey-v1 protocol.
+    ///
+    /// This action is internal, and usable neither from the config file nor over IPC.
+    #[doc(hidden)]
+    #[serde(skip)]
+    #[cfg_attr(feature = "clap", command(skip))]
+    #[cfg_attr(feature = "json-schema", schemars(skip))]
+    XxHotkeyPress {
+        /// Id of the hotkey.
+        id: u32,
+    },
+    /// Release a hotkey registered through the xx-hotkey-v1 protocol.
+    ///
+    /// This action is internal, and usable neither from the config file nor over IPC.
+    #[doc(hidden)]
+    #[serde(skip)]
+    #[cfg_attr(feature = "clap", command(skip))]
+    #[cfg_attr(feature = "json-schema", schemars(skip))]
+    XxHotkeyRelease {
+        /// Id of the hotkey.
+        id: u32,
     },
     /// Suspend from the power key, unless the press is the one that woke the system up.
     ///
@@ -1789,6 +1944,30 @@ pub struct LogicalOutput {
     pub scale: f64,
     /// Transform.
     pub transform: Transform,
+}
+
+/// Which windows to consider when picking a recently focused window.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum RecentWindowsScope {
+    /// All windows.
+    All,
+    /// Windows on the active output.
+    Output,
+    /// Windows on the active workspace.
+    Workspace,
+}
+
+/// Additional filter for the windows considered when picking a recently focused window.
+#[derive(Serialize, Deserialize, Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[cfg_attr(feature = "json-schema", derive(schemars::JsonSchema))]
+pub enum RecentWindowsFilter {
+    /// All windows.
+    All,
+    /// Windows with the same app id as the focused window.
+    AppId,
 }
 
 /// Output transform, which goes counter-clockwise.
@@ -2780,8 +2959,9 @@ mod tests {
             (
                 Action::FocusWorkspace {
                     reference: WorkspaceReferenceArg::Index(2),
+                    skip_animation: false,
                 },
-                r#"{"FocusWorkspace":{"reference":{"Index":2}}}"#,
+                r#"{"FocusWorkspace":{"reference":{"Index":2},"skip_animation":false}}"#,
             ),
             (
                 Action::Spawn {
@@ -2825,6 +3005,8 @@ mod tests {
             r#"{"ScriptFunction":{"id":1}}"#,
             r#"{"GlobalShortcutActivateAction":{"action":1}}"#,
             r#"{"GlobalShortcutDeactivateAction":{"action":1}}"#,
+            r#"{"XxHotkeyPress":{"id":1}}"#,
+            r#"{"XxHotkeyRelease":{"id":1}}"#,
         ] {
             assert!(
                 serde_json::from_str::<Action>(json).is_err(),

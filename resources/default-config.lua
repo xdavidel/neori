@@ -16,7 +16,9 @@
 neori.input {
   keyboard = {
     numlock = true,
-    -- xkb = { layout = "us,ru", options = "grp:win_space_toggle,compose:ralt" },
+    -- xkb = { layout = "us,ru", options = "compose:ralt,ctrl:nocaps" },
+    -- For switching layouts, it's better to use a neori release bind
+    -- rather than an xkb option. Search below for switch_layout.
     -- repeat_delay = 600,
     -- repeat_rate = 25,
     -- track_layout = "global",            -- or "window"
@@ -488,6 +490,7 @@ neori.on("startup", neori.spawn("waybar"))
 --
 -- Most actions bound here can also be invoked programmatically with
 -- `neori msg action do-something`.
+-- You can find the full list by running `neori msg action --help`.
 --
 -- The third form -- a Lua function -- lets you dispatch actions dynamically
 -- via `neori.action(name, args)`. See the "Lua function callbacks" section at
@@ -588,6 +591,14 @@ neori.bind("Mod+Ctrl+Up", "focus_workspace_up")
 neori.bind("Mod+Ctrl+Right", "focus_workspace_down")
 neori.bind("Mod+Ctrl+Left", "focus_workspace_up")
 
+-- Move a column to a new workspace below or above the current one.
+-- Workspace numbers are global, so the new workspace takes the nearest
+-- free number after (below) or before (above) the current one.
+neori.bind("Mod+Ctrl+Shift+Page_Down", "move_column_to_new_workspace_below")
+neori.bind("Mod+Ctrl+Shift+Page_Up", "move_column_to_new_workspace_above")
+neori.bind("Mod+Ctrl+Shift+U", "move_column_to_new_workspace_below")
+neori.bind("Mod+Ctrl+Shift+I", "move_column_to_new_workspace_above")
+
 neori.bind("Mod+Shift+Page_Down", "move_workspace_down")
 neori.bind("Mod+Shift+Page_Up", "move_workspace_up")
 neori.bind("Mod+Shift+U", "move_workspace_down")
@@ -623,13 +634,33 @@ neori.bind("Mod+Ctrl+F", "switch_focus_between_floating_and_tiling")
 -- Toggle tabbed column display mode.
 neori.bind("Mod+W", "toggle_column_tabbed_display")
 
+-- You can use a release bind to switch the keyboard layout.
+-- This is better than using an xkb option because this release bind
+-- still lets the applications use Alt+Shift+X hotkeys.
+-- neori.bind("Alt+Shift", { release = { switch_layout = "next" } })
+
 neori.bind("Print", "screenshot")
 neori.bind("Ctrl+Print", "screenshot_screen")
 neori.bind("Alt+Print", "screenshot_window")
 
+-- When starting a window screencast, you can pick a special
+-- "neori Dynamic Cast Target" stream. Then, use these binds to change
+-- what it shows without having to restart the stream.
+-- (They clash with some of the Mod+Alt examples further down on a TTY,
+-- where Mod is Super, so pick other keys if you use those.)
+--
+-- https://xdavidel.github.io/neori/Screencasting#dynamic-screencast-target
+-- neori.bind("Super+Alt+M", "set_dynamic_cast_monitor")  -- Show the focused monitor.
+-- neori.bind("Super+Alt+W", "set_dynamic_cast_window")   -- Show the focused window.
+-- neori.bind("Super+Alt+C", "clear_dynamic_cast_target") -- Clear (show nothing).
+
 -- It's a good idea to bind an escape hatch to toggle the keyboard shortcuts
 -- inhibitor, so a buggy application can't hold your session hostage.
 neori.bind("Mod+F10", { toggle_keyboard_shortcuts_inhibit = true, allow_inhibiting = false })
+
+-- Move focus between layer-shell panels that can be focused on-demand.
+neori.bind("Ctrl+Alt+Tab", "focus_panel_next")
+neori.bind("Ctrl+Alt+Shift+Tab", "focus_panel_previous")
 
 -- The quit action will show a confirmation dialog to avoid accidental exits.
 neori.bind("Mod+Shift+E", "quit")

@@ -31,7 +31,7 @@
 //! workspace just like any other. Then they come back, reconnect the second monitor, and now we
 //! don't want an unassuming workspace to end up on it.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::mem;
 use std::rc::Rc;
 use std::time::Duration;
@@ -1720,6 +1720,30 @@ impl<W: LayoutElement> Layout<W> {
         }
     }
 
+    /// Returns the output and the position on it of an existing workspace.
+    ///
+    /// Unlike [`Self::find_workspace_by_ref`], this never creates a workspace for an index.
+    pub fn find_workspace_position(
+        &self,
+        reference: &WorkspaceReference,
+    ) -> Option<(Output, usize)> {
+        let MonitorSet::Normal { monitors, .. } = &self.monitor_set else {
+            return None;
+        };
+
+        monitors.iter().find_map(|mon| {
+            let idx = mon.workspaces.iter().position(|ws| match reference {
+                WorkspaceReference::Index(index) => ws.index() == u32::from(*index),
+                WorkspaceReference::Name(ref_name) => ws
+                    .name
+                    .as_ref()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(ref_name)),
+                WorkspaceReference::Id(id) => ws.id().get() == *id,
+            })?;
+            Some((mon.output.clone(), idx))
+        })
+    }
+
     pub fn unname_workspace(&mut self, workspace_name: &str) {
         self.unname_workspace_by_ref(WorkspaceReference::Name(workspace_name.into()));
     }
@@ -1876,6 +1900,24 @@ impl<W: LayoutElement> Layout<W> {
     pub fn update_output_size(&mut self, output: &Output) {
         let _span = tracy_client::span!("Layout::update_output_size");
 
+        if let Some(InteractiveMoveState::Moving(move_)) = &mut self.interactive_move {
+            if move_.output == *output {
+                let scale = move_.output.current_scale();
+                move_
+                    .tile
+                    .window()
+                    .set_preferred_scale_transform(scale, move_.output.current_transform());
+
+                let view_size = output_size(&move_.output);
+                let scale = scale.fractional_scale();
+                let options = Options::clone(&self.options)
+                    .with_merged_layout(move_.output_config.as_ref())
+                    .with_merged_layout(move_.workspace_config.as_ref().map(|(_, c)| c))
+                    .adjusted_for_scale(scale);
+                move_.tile.update_config(view_size, scale, Rc::new(options));
+            }
+        }
+
         let Some(mon) = self.monitor_for_output_mut(output) else {
             error!("monitor missing in update_output_size()");
             return;
@@ -1966,7 +2008,7 @@ impl<W: LayoutElement> Layout<W> {
                         Some(WorkspaceSwitch::Gesture(gesture))
                             if gesture.current_idx.floor() == workspace_idx as f64
                                 || gesture.current_idx.ceil() == workspace_idx as f64 => {}
-                        _ => mon.switch_workspace(workspace_idx),
+                        _ => mon.switch_workspace(workspace_idx, true),
                     }
 
                     self.record_previous_active_workspace(before);
@@ -2005,7 +2047,7 @@ impl<W: LayoutElement> Layout<W> {
                         Some(WorkspaceSwitch::Gesture(gesture))
                             if gesture.current_idx.floor() == workspace_idx as f64
                                 || gesture.current_idx.ceil() == workspace_idx as f64 => {}
-                        _ => mon.switch_workspace(workspace_idx),
+                        _ => mon.switch_workspace(workspace_idx, true),
                     }
 
                     self.record_previous_active_workspace(before);
@@ -2520,10 +2562,10 @@ impl<W: LayoutElement> Layout<W> {
         if let Some(direction) = monitor.focus_window_or_workspace_down() {
             match direction {
                 FocusWorkspaceDirection::Next => {
-                    self.switch_workspace_down();
+                    self.switch_workspace_down(true);
                 }
                 FocusWorkspaceDirection::Previous => {
-                    self.switch_workspace_up();
+                    self.switch_workspace_up(true);
                 }
             }
         }
@@ -2536,10 +2578,10 @@ impl<W: LayoutElement> Layout<W> {
         if let Some(direction) = monitor.focus_window_or_workspace_up() {
             match direction {
                 FocusWorkspaceDirection::Next => {
-                    self.switch_workspace_down();
+                    self.switch_workspace_down(true);
                 }
                 FocusWorkspaceDirection::Previous => {
-                    self.switch_workspace_up();
+                    self.switch_workspace_up(true);
                 }
             }
         }
@@ -2728,7 +2770,7 @@ impl<W: LayoutElement> Layout<W> {
         self.move_column_to_output(&dst_output, Some(dst_ws_idx), activate);
     }
 
-    pub fn switch_workspace_up(&mut self) {
+    pub fn switch_workspace_up(&mut self, animate: bool) {
         let Some(number) = self.active_workspace_number() else {
             return;
         };
@@ -2742,11 +2784,11 @@ impl<W: LayoutElement> Layout<W> {
             .filter(|&n| n < number)
             .max();
         if let Some(previous) = previous {
-            self.switch_workspace(previous);
+            self.switch_workspace(previous, animate);
         }
     }
 
-    pub fn switch_workspace_down(&mut self) {
+    pub fn switch_workspace_down(&mut self, animate: bool) {
         let Some(number) = self.active_workspace_number() else {
             return;
         };
@@ -2762,12 +2804,12 @@ impl<W: LayoutElement> Layout<W> {
             .filter(|&n| n > number)
             .min();
         if let Some(next) = next {
-            self.switch_workspace(next);
+            self.switch_workspace(next, animate);
         } else if self
             .workspaces()
             .any(|(_, _, ws)| ws.index() == number && ws.has_windows_or_name())
         {
-            self.switch_workspace(number + 1);
+            self.switch_workspace(number + 1, animate);
         }
     }
 
@@ -2776,23 +2818,23 @@ impl<W: LayoutElement> Layout<W> {
     ///
     /// Used by the `FocusWorkspaceUpUnderMouse`/`DownUnderMouse` actions, which
     /// operate on the monitor under the cursor rather than the active one.
-    pub fn switch_workspace_up_on_output(&mut self, output: &Output) {
+    pub fn switch_workspace_up_on_output(&mut self, output: &Output, animate: bool) {
         let before = self.active_workspace_id();
         let Some(mon) = self.monitor_for_output_mut(output) else {
             return;
         };
-        mon.switch_workspace_up();
+        mon.switch_workspace_up(animate);
         self.record_previous_active_workspace(before);
     }
 
     /// Switches the workspace on the monitor with the given output down, keeping
     /// the global previous-workspace bookkeeping up to date.
-    pub fn switch_workspace_down_on_output(&mut self, output: &Output) {
+    pub fn switch_workspace_down_on_output(&mut self, output: &Output, animate: bool) {
         let before = self.active_workspace_id();
         let Some(mon) = self.monitor_for_output_mut(output) else {
             return;
         };
-        mon.switch_workspace_down();
+        mon.switch_workspace_down(animate);
         self.record_previous_active_workspace(before);
     }
 
@@ -2802,29 +2844,144 @@ impl<W: LayoutElement> Layout<W> {
     /// monitor. If the workspace does not exist, it is created on the currently
     /// focused monitor (filling in any missing lower numbers so the sequence
     /// stays dense).
-    pub fn switch_workspace(&mut self, index: u32) {
+    pub fn switch_workspace(&mut self, index: u32, animate: bool) {
         self.ensure_workspace_index(index);
         if let Some((mon_idx, ws_idx)) = self.workspace_position_by_number(index) {
-            self.activate_workspace_position(mon_idx, ws_idx);
+            self.activate_workspace_position(mon_idx, ws_idx, animate);
         }
     }
 
-    pub fn switch_workspace_auto_back_and_forth(&mut self, index: u32) {
+    pub fn switch_workspace_auto_back_and_forth(&mut self, index: u32, animate: bool) {
         if self.active_workspace_number() == Some(index) {
-            self.switch_workspace_previous();
+            self.switch_workspace_previous(animate);
         } else {
-            self.switch_workspace(index);
+            self.switch_workspace(index, animate);
         }
+    }
+
+    /// Moves the focused window to a new workspace right below or above the reference workspace.
+    ///
+    /// Without a reference, uses the active workspace. A reference without an output means the
+    /// active output.
+    pub fn move_to_new_workspace(
+        &mut self,
+        reference: Option<(Option<Output>, usize)>,
+        below: bool,
+        focus: bool,
+    ) {
+        let Some((output, idx)) = self.add_workspace_for_move(reference, below) else {
+            return;
+        };
+
+        let activate = if focus {
+            ActivateWindow::Smart
+        } else {
+            ActivateWindow::No
+        };
+
+        if let Some(output) = output {
+            self.move_to_output(None, &output, Some(idx), activate);
+        } else {
+            // This animates the window and the view the same way as move-window-to-workspace,
+            // since the new workspace is a regular workspace by now.
+            let monitor = self.active_monitor().unwrap();
+            monitor.move_to_workspace(None, idx, activate);
+        }
+    }
+
+    /// Moves the focused column to a new workspace right below or above the reference workspace.
+    ///
+    /// Without a reference, uses the active workspace. A reference without an output means the
+    /// active output.
+    pub fn move_column_to_new_workspace(
+        &mut self,
+        reference: Option<(Option<Output>, usize)>,
+        below: bool,
+        focus: bool,
+    ) {
+        let Some((output, idx)) = self.add_workspace_for_move(reference, below) else {
+            return;
+        };
+
+        if let Some(output) = output {
+            self.move_column_to_output(&output, Some(idx), focus);
+        } else {
+            let monitor = self.active_monitor().unwrap();
+            monitor.move_column_to_workspace(idx, focus);
+        }
+    }
+
+    /// Adds a workspace right below or above the reference workspace to move the focused window
+    /// or column to.
+    ///
+    /// Workspace numbers are global and permanent, and each monitor keeps its workspaces sorted
+    /// by number, so a workspace can't be inserted between two consecutive numbers. Instead, the
+    /// new workspace gets the closest unused number after (below) or before (above) the reference
+    /// workspace's number, on the reference workspace's monitor.
+    ///
+    /// Returns the workspace's output (`None` for the active output) and index, or `None` if
+    /// there's nothing to move or no number is free in that direction.
+    fn add_workspace_for_move(
+        &mut self,
+        reference: Option<(Option<Output>, usize)>,
+        below: bool,
+    ) -> Option<(Option<Output>, usize)> {
+        if let Some(InteractiveMoveState::Moving(_)) = &self.interactive_move {
+            return None;
+        }
+
+        let MonitorSet::Normal {
+            monitors,
+            active_monitor_idx,
+            ..
+        } = &mut self.monitor_set
+        else {
+            return None;
+        };
+
+        // Check this before adding a workspace so that we don't leave a stray empty one.
+        monitors[*active_monitor_idx].active_window()?;
+
+        let (mon_idx, ref_idx) = match reference {
+            Some((Some(output), ref_idx)) => {
+                let mon_idx = monitors.iter().position(|mon| mon.output == output)?;
+                (mon_idx, ref_idx)
+            }
+            Some((None, ref_idx)) => (*active_monitor_idx, ref_idx),
+            None => {
+                let mon_idx = *active_monitor_idx;
+                (mon_idx, monitors[mon_idx].active_workspace_idx)
+            }
+        };
+
+        let ref_idx = ref_idx.min(monitors[mon_idx].workspaces.len() - 1);
+        let ref_number = monitors[mon_idx].workspaces[ref_idx].index();
+
+        let used: HashSet<u32> = monitors
+            .iter()
+            .flat_map(|mon| mon.workspaces.iter().map(|ws| ws.index()))
+            .collect();
+        let number = if below {
+            (ref_number + 1..).find(|n| !used.contains(n))
+        } else {
+            (1..ref_number).rev().find(|n| !used.contains(n))
+        }?;
+
+        let mon = &mut monitors[mon_idx];
+        let new_idx = mon.add_workspace_with_number(number);
+
+        let output = (mon_idx != *active_monitor_idx).then(|| mon.output.clone());
+        Some((output, new_idx))
     }
 
     /// Switches to the workspace that was active before the current one,
     /// wherever it is.
-    pub fn switch_workspace_previous(&mut self) {
+    pub fn switch_workspace_previous(&mut self, animate: bool) {
         let Some(id) = self.previous_active_workspace_id else {
             return;
         };
         if let Some((mon_idx, ws_idx)) = self.workspace_position_by_id(id) {
-            self.activate_workspace_position(mon_idx, ws_idx);
+            self.activate_workspace_position(mon_idx, ws_idx, animate);
         }
     }
 
@@ -2914,7 +3071,7 @@ impl<W: LayoutElement> Layout<W> {
     }
 
     /// Activates the workspace at the given position, focusing its monitor.
-    fn activate_workspace_position(&mut self, mon_idx: usize, ws_idx: usize) {
+    fn activate_workspace_position(&mut self, mon_idx: usize, ws_idx: usize, animate: bool) {
         let MonitorSet::Normal {
             monitors,
             active_monitor_idx,
@@ -2948,7 +3105,7 @@ impl<W: LayoutElement> Layout<W> {
         }
 
         *active_monitor_idx = mon_idx;
-        monitors[mon_idx].switch_workspace(ws_idx);
+        monitors[mon_idx].switch_workspace(ws_idx, animate);
     }
 
     pub fn consume_into_column(&mut self) {
@@ -4142,7 +4299,12 @@ impl<W: LayoutElement> Layout<W> {
             let ws = current.active_workspace();
 
             if ws.floating_is_active() {
-                self.move_to_output(None, output, None, ActivateWindow::Smart);
+                let activate = if activate {
+                    ActivateWindow::Smart
+                } else {
+                    ActivateWindow::No
+                };
+                self.move_to_output(None, output, target_ws_idx, activate);
                 return;
             }
 
@@ -4433,11 +4595,11 @@ impl<W: LayoutElement> Layout<W> {
         if let Some(output) = mutated_output {
             match global_dir {
                 Some(FocusWorkspaceDirection::Previous) => {
-                    self.switch_workspace_up();
+                    self.switch_workspace_up(true);
                     return self.active_output().cloned();
                 }
                 Some(FocusWorkspaceDirection::Next) => {
-                    self.switch_workspace_down();
+                    self.switch_workspace_down(true);
                     return self.active_output().cloned();
                 }
                 None => return Some(output),
@@ -5154,6 +5316,13 @@ impl<W: LayoutElement> Layout<W> {
         move_.output == *output
     }
 
+    pub fn interactive_move_is_moving(&self) -> bool {
+        matches!(
+            &self.interactive_move,
+            Some(InteractiveMoveState::Moving(_))
+        )
+    }
+
     pub fn dnd_update(&mut self, output: Output, pointer_pos_within_output: Point<f64, Logical>) {
         let begin_gesture = self.dnd.is_none();
 
@@ -5349,6 +5518,9 @@ impl<W: LayoutElement> Layout<W> {
             let MonitorSet::Normal { monitors, .. } = &mut self.monitor_set else {
                 return;
             };
+            // The number is free, so take it from the counter too: a workspace created later
+            // must not get the same number.
+            workspace::reserve_workspace_index(to_number);
             monitors[src_mon].workspaces[src_ws].index = to_number;
             self.resort_monitor(src_mon);
         }
