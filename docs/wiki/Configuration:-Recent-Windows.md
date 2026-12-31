@@ -246,7 +246,7 @@ If you have, say, Colemak-DH MNEI binds instead, they will work for you in the w
 
 #### Focusing the previous window without the switcher
 
-<sup>Since: next release</sup> The `focus-window-previous` action, which focuses the previously focused window without opening the switcher, accepts the same `scope` and `filter` properties.
+<sup>Since: 0.4.0</sup> The `focus-window-previous` action, which focuses the previously focused window without opening the switcher, accepts the same `scope` and `filter` properties.
 It is a normal bind, so it goes in your [key bindings](./Configuration:-Key-Bindings.md), and it can use a single key.
 
 ```lua

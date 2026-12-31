@@ -26,7 +26,7 @@ use neori::utils::spawning::{
     run_spawnserver, set_cloexec, store_and_increase_nofile_rlimit, CHILD_DISPLAY, CHILD_ENV,
     REMOVE_ENV_RUST_BACKTRACE, REMOVE_ENV_RUST_LIB_BACKTRACE,
 };
-use neori::utils::{cause_panic, version, watcher, xwayland, IS_SYSTEMD_SERVICE};
+use neori::utils::{cause_panic, version, watcher, xwayland, IS_SYSTEMD_SERVICE, NIRI_VERSION};
 use neori_config::{Config, ConfigPath, PrintSink, ScriptHost};
 use neori_ipc::socket::{NIRI_SOCKET_PATH_ENV, SOCKET_PATH_ENV};
 use sd_notify::NotifyState;
@@ -179,7 +179,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     // below, because some of those Drop impls themselves create Tracy spans.
     let _shutdown_tracy = ShutdownTracy;
 
-    info!("starting version {}", &version());
+    info!(
+        "starting version {}, following niri {NIRI_VERSION}",
+        &version()
+    );
 
     // Load the config.
     let config_path = config_path(cli.config);

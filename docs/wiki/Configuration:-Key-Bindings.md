@@ -337,7 +337,7 @@ neori.bind("Mod+Shift+S", neori.spawn("some-script.sh", { hotkey_overlay_title =
 Every action that you can bind is also available for programmatic invocation via `neori msg action`.
 Run `neori msg action` to get a full list of actions along with their short descriptions.
 
-<sup>Since: next release</sup> Every one of those actions can be bound, also the ones that this page doesn't describe.
+<sup>Since: 0.4.0</sup> Every one of those actions can be bound, also the ones that this page doesn't describe.
 Write an action without arguments as a string, and give arguments in a table, named as in `neori msg action <name> --help`:
 
 ```lua
@@ -482,7 +482,7 @@ neori.bind("Mod+Shift+1", { move_column_to_workspace = 1 })
 neori.bind("Mod+Ctrl+W", { move_window_to_workspace = "web" })
 ```
 
-<sup>Since: next release</sup> `focus-workspace`, `focus-workspace-down`, `focus-workspace-up` and `focus-workspace-previous` switch instantly with `skip_animation = true`:
+<sup>Since: 0.4.0</sup> `focus-workspace`, `focus-workspace-down`, `focus-workspace-up` and `focus-workspace-previous` switch instantly with `skip_animation = true`:
 
 ```lua
 -- Switch to the workspace below, skipping the animation.
@@ -493,7 +493,7 @@ neori.bind("Mod+C", { focus_workspace = "chat", skip_animation = true })
 
 #### `move-column-to-new-workspace-below`, `move-column-to-new-workspace-above`, `move-window-to-new-workspace-below`, `move-window-to-new-workspace-above`
 
-<sup>Since: next release</sup>
+<sup>Since: 0.4.0</sup>
 
 Move the focused column or window to a new workspace below or above the focused workspace.
 
@@ -639,7 +639,7 @@ The pointer will be included only if the window is currently receiving pointer i
 neori.bind("Alt+Print", { screenshot_window = true, show_pointer = true })
 ```
 
-<sup>Since: next release</sup> You can disable the notification that neori sends after capturing a screenshot with the `send-notification=false` property.
+<sup>Since: 0.4.0</sup> You can disable the notification that neori sends after capturing a screenshot with the `send-notification=false` property.
 
 ```lua
 -- There will be no notification.

@@ -4,10 +4,10 @@ use clap::{Parser, Subcommand};
 use clap_complete::Shell;
 use neori_ipc::{Action, OutputAction};
 
-use crate::utils::version;
+use crate::utils::{long_version, version};
 
 #[derive(Parser)]
-#[command(author, version = version(), about, long_about = None)]
+#[command(author, version = version(), long_version = long_version(), about, long_about = None)]
 #[command(args_conflicts_with_subcommands = true)]
 #[command(subcommand_value_name = "SUBCOMMAND")]
 #[command(subcommand_help_heading = "Subcommands")]

@@ -41,7 +41,7 @@
 //!
 //! ```toml
 //! [dependencies]
-//! neori-ipc = "=0.3.2"
+//! neori-ipc = "=0.4.0"
 //! ```
 //!
 //! ## Features

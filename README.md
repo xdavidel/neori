@@ -6,6 +6,8 @@
 
 Neori is a **scrollable-tiling Wayland compositor** — a fork of [niri](https://github.com/niri-wm/niri) with extended configuration support.
 
+Neori follows **niri 26.12**: it includes the changes up to that niri release. `neori --version` shows it too.
+
 Windows are arranged in columns on an infinite horizontal strip. Opening a new window never causes existing windows to resize. Scroll left and right through your workspace.
 
 ### Neori-specific features

@@ -775,7 +775,7 @@ neori.window_rule {
 
 #### `grab-mouse-when-focused`
 
-<sup>Since: next release</sup>
+<sup>Since: 0.4.0</sup>
 
 Forces your mouse to stay within the window while the window is in focus.
 Primarily intended for games that do not properly grab the mouse.
@@ -1176,7 +1176,7 @@ https://github.com/user-attachments/assets/3f4cb1a4-40b2-4766-98b7-eec014c19509
 
 #### `offscreen-fps`
 
-<sup>Since: next release</sup>
+<sup>Since: 0.4.0</sup>
 
 Keep a window redrawing even when it's invisible.
 
