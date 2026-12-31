@@ -15,6 +15,12 @@ While doing this, also check:
 - that additions are marked with `<sup>Since: next release</sup>` on the wiki,
 - if anything needs updating in `README.md` (the "Neori features" list).
 
+## Update the followed niri version
+
+If this release merges a new niri release, set `NIRI_VERSION` in `src/utils/mod.rs` to it, and
+update the "Neori follows **niri …**" line in `README.md` to match (a test checks that they agree).
+`neori --version` and `neori msg version` show it.
+
 ## Bump the version
 
 The version lives in the workspace's `Cargo.toml` and is shared by every crate. With

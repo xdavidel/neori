@@ -53,6 +53,8 @@
               ./Cargo.toml
               ./Cargo.lock
               ./build.rs
+              # A test checks that it names the followed niri version.
+              ./README.md
             ];
           };
 

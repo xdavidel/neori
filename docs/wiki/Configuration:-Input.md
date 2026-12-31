@@ -135,7 +135,7 @@ neori.input {
 > }
 > ```
 >
-> <sup>Since: next release</sup> The .xkb file is now live-reloaded.
+> <sup>Since: 0.4.0</sup> The .xkb file is now live-reloaded.
 
 > [!NOTE]
 >
@@ -167,7 +167,7 @@ neori.input {
 
 > [!TIP]
 >
-> <sup>Since: next release</sup>
+> <sup>Since: 0.4.0</sup>
 >
 > If you prefer to switch layouts with a modifier combo like <kbd>Alt</kbd><kbd>Shift</kbd>, consider using a neori release bind instead of an xkb option.
 > A neori bind still lets applications use <kbd>Alt</kbd><kbd>Shift</kbd><kbd>X</kbd> hotkeys.

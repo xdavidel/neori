@@ -13,7 +13,7 @@ use neori_ipc::{
 use serde_json::json;
 
 use crate::cli::Msg;
-use crate::utils::version;
+use crate::utils::{version, NIRI_VERSION};
 
 /// The string keys of the global table at `path` in the running compositor's Lua state (the
 /// globals for an empty path), for completing `neori msg lua`. Only walks tables with `rawget`,
@@ -234,6 +234,7 @@ pub fn handle_msg(mut msg: Msg, json: bool, print_request: bool) -> anyhow::Resu
 
             println!("Compositor version: {compositor_version}");
             println!("CLI version:        {cli_version}");
+            println!("Follows niri:       {NIRI_VERSION}");
         }
         Msg::Outputs => {
             let Response::Outputs(outputs) = response else {

@@ -141,6 +141,16 @@ impl ResizeEdge {
     }
 }
 
+/// The niri release that neori follows: the last one merged from upstream.
+///
+/// Update it, and the README, when merging a new niri release.
+pub const NIRI_VERSION: &str = "26.12";
+
+/// The version for `neori --version`: [`version`] and the niri release it follows.
+pub fn long_version() -> String {
+    format!("{}\nfollows niri {NIRI_VERSION}", version())
+}
+
 pub fn version() -> String {
     if let Some(v) = option_env!("NEORI_BUILD_VERSION_STRING") {
         return String::from(v);
@@ -636,5 +646,15 @@ mod tests {
         check((0, 0, 10, 20), (20, 30, 40, 5), (0, 15));
         check((0, 0, 10, 20), (20, 30, 4, 50), (6, 0));
         check((0, 0, 10, 20), (20, 30, 40, 50), (0, 0));
+    }
+
+    #[test]
+    fn readme_names_the_followed_niri_version() {
+        let readme = include_str!("../../README.md");
+        let expected = format!("Neori follows **niri {NIRI_VERSION}**");
+        assert!(
+            readme.contains(&expected),
+            "README.md must say \"{expected}\": update it together with NIRI_VERSION"
+        );
     }
 }

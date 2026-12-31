@@ -212,4 +212,3 @@ fn ipc_action_arguments_are_checked() {
     let err = error(r#"neori.bind("Mod+1", { not_an_action = true })"#);
     assert!(err.contains("unknown key `not_an_action`"), "{err}");
 }
-

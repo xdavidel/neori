@@ -80,7 +80,7 @@ The stream won't start until you make your first target selection.
 - `set-dynamic-cast-monitor` to cast the focused monitor.
 - `clear-dynamic-cast-target` to reset to an empty video stream.
 
-<sup>Since: next release</sup> These actions can be bound in the Lua config.
+<sup>Since: 0.4.0</sup> These actions can be bound in the Lua config.
 `set-dynamic-cast-window` also takes a window id, and `set-dynamic-cast-monitor` an output name, to cast something other than what's focused.
 
 ```lua
